@@ -1,0 +1,500 @@
+
+<!-- <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Management SPA</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <style>
+    .fade-in { animation: fadeIn 1s; }
+    .slide-in { animation: slideIn 0.5s; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideIn { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    #companyFormContainer { display: none; }
+    table { width: 100%; table-layout: fixed; }
+    th, td { white-space: normal; word-wrap: break-word; word-break: break-word; vertical-align: top; padding: 0.75rem; }
+    .wrap-text { white-space: normal; word-break: break-word; max-height: 120px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+<div class="container mt-5">
+  <h1 class="text-center mb-4 fade-in">Company Management SPA</h1>
+  <button id="addNewBtn" class="btn btn-primary mb-3 slide-in">Add New Company</button>
+
+  <table class="table table-striped table-hover" id="companyTableContainer">
+    <thead>
+      <tr>
+        <th>Company Name</th>
+        <th>Description</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Parking Space</th>
+        <th>Billing Cycle</th>
+        <th>Is Active</th>
+        <th>Sub Nested</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="companyTable"></tbody>
+  </table>
+
+  <div id="companyFormContainer" class="slide-in">
+    <h1 class="text-center mb-4">Add/Edit Company</h1>
+    <form id="companyForm">
+      <div class="mb-3">
+        <label for="companyName" class="form-label">Company Name</label>
+        <input type="text" class="form-control" id="companyName" required />
+      </div>
+      <div class="mb-3">
+        <label for="description" class="form-label">Description</label>
+        <textarea class="form-control" id="description" rows="2"></textarea>
+      </div>
+      <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input type="email" class="form-control" id="email" required />
+      </div>
+      <div class="mb-3">
+        <label for="phone" class="form-label">Phone</label>
+        <input type="text" class="form-control" id="phone" required />
+      </div>
+      <div class="mb-3">
+        <label for="parking" class="form-label">Parking Space</label>
+        <input type="number" class="form-control" id="parking" min="0" />
+      </div>
+      <div class="mb-3">
+        <label for="billingCycle" class="form-label">Billing Cycle</label>
+        <select class="form-select" id="billingCycle" required>
+          <option value="Day">Day</option>
+          <option value="Month">Month</option>
+          <option value="Year">Year</option>
+        </select>
+      </div>
+      <div class="mb-3 form-check">
+        <input type="checkbox" class="form-check-input" id="isActive" />
+        <label class="form-check-label" for="isActive">Is Active</label>
+      </div>
+      <div class="mb-3">
+        <label for="subNested" class="form-label">Sub Nested</label>
+        <input type="text" class="form-control" id="subNested" />
+      </div>
+      <button type="submit" class="btn btn-success">Save</button>
+      <button type="button" id="cancelBtn" class="btn btn-secondary ms-2">Cancel</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  // ======== MODEL ========
+  class CompanyModel {
+    constructor() {
+      this.companies = JSON.parse(localStorage.getItem('companies') || '[]');
+    }
+
+    saveToStorage() {
+      localStorage.setItem('companies', JSON.stringify(this.companies));
+    }
+
+    create(company) {
+      this.companies.push(company);
+      this.saveToStorage();
+    }
+
+    update(index, updatedCompany) {
+      this.companies[index] = updatedCompany;
+      this.saveToStorage();
+    }
+
+    delete(index) {
+      this.companies.splice(index, 1);
+      this.saveToStorage();
+    }
+
+    getAll() {
+      return this.companies;
+    }
+  }
+
+  // ======== VIEW ========
+  class CompanyView {
+    constructor() {
+      this.table = document.getElementById('companyTable');
+      this.formContainer = document.getElementById('companyFormContainer');
+      this.tableContainer = document.getElementById('companyTableContainer');
+      this.addBtn = document.getElementById('addNewBtn');
+      this.form = document.getElementById('companyForm');
+      this.cancelBtn = document.getElementById('cancelBtn');
+    }
+
+    renderTable(companies) {
+      this.table.innerHTML = '';
+      companies.forEach((company, index) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${company.name}</td>
+          <td>${company.description}</td>
+          <td>${company.email}</td>
+          <td>${company.phone}</td>
+          <td>${company.parking}</td>
+          <td>${company.billingCycle}</td>
+          <td>${company.isActive}</td>
+          <td>${company.subNested}</td>
+          <td>
+            <button class="btn btn-warning btn-sm editBtn">Edit</button>
+            <button class="btn btn-info btn-sm copyBtn ms-1">Copy</button>
+            <button class="btn btn-danger btn-sm deleteBtn ms-1">Delete</button>
+          </td>
+        `;
+        this.table.appendChild(row);
+      });
+    }
+
+    showForm() {
+      this.formContainer.style.display = 'block';
+      this.tableContainer.style.display = 'none';
+      this.addBtn.style.display = 'none';
+    }
+
+    hideForm() {
+      this.formContainer.style.display = 'none';
+      this.tableContainer.style.display = 'table';
+      this.addBtn.style.display = 'inline-block';
+      this.form.reset();
+    }
+  }
+
+  // ======== CONTROLLER ========
+  class CompanyController {
+    constructor(model, view) {
+      this.model = model;
+      this.view = view;
+      this.editingIndex = null;
+
+      this.view.addBtn.addEventListener('click', () => this.view.showForm());
+      this.view.cancelBtn.addEventListener('click', () => this.cancelEdit());
+      this.view.form.addEventListener('submit', (e) => this.handleFormSubmit(e));
+
+      this.view.table.addEventListener('click', (e) => this.handleTableClick(e));
+      this.view.renderTable(this.model.getAll());
+    }
+
+    handleFormSubmit(e) {
+      e.preventDefault();
+      const companyData = this.getFormData();
+      if (this.editingIndex !== null) {
+        this.model.update(this.editingIndex, companyData);
+        this.editingIndex = null;
+      } else {
+        this.model.create(companyData);
+      }
+      this.view.renderTable(this.model.getAll());
+      this.view.hideForm();
+    }
+
+    handleTableClick(e) {
+      const row = e.target.closest('tr');
+      const index = Array.from(this.view.table.rows).indexOf(row);
+      if (e.target.classList.contains('deleteBtn')) {
+        this.model.delete(index);
+        this.view.renderTable(this.model.getAll());
+      } else if (e.target.classList.contains('editBtn')) {
+        this.populateFormForEdit(index);
+      } else if (e.target.classList.contains('copyBtn')) {
+        const copyData = {...this.model.getAll()[index]};
+        this.model.create(copyData);
+        this.view.renderTable(this.model.getAll());
+      }
+    }
+
+    populateFormForEdit(index) {
+      const company = this.model.getAll()[index];
+      document.getElementById('companyName').value = company.name;
+      document.getElementById('description').value = company.description;
+      document.getElementById('email').value = company.email;
+      document.getElementById('phone').value = company.phone;
+      document.getElementById('parking').value = company.parking;
+      document.getElementById('billingCycle').value = company.billingCycle;
+      document.getElementById('isActive').checked = company.isActive === 'Yes';
+      document.getElementById('subNested').value = company.subNested;
+      this.editingIndex = index;
+      this.view.showForm();
+    }
+
+    cancelEdit() {
+      this.editingIndex = null;
+      this.view.hideForm();
+    }
+
+    getFormData() {
+      return {
+        name: document.getElementById('companyName').value,
+        description: document.getElementById('description').value,
+        email: document.getElementById('email').value,
+        phone: document.getElementById('phone').value,
+        parking: document.getElementById('parking').value,
+        billingCycle: document.getElementById('billingCycle').value,
+        isActive: document.getElementById('isActive').checked ? 'Yes' : 'No',
+        subNested: document.getElementById('subNested').value
+      };
+    }
+  }
+
+  const app = new CompanyController(new CompanyModel(), new CompanyView());
+</script>
+</body>
+</html> -->
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Epic Christmas Tree Experience</title>
+
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: radial-gradient(circle at top, #0b1f14, #020402);
+    font-family: 'Segoe UI', sans-serif;
+}
+
+#text {
+    position: absolute;
+    bottom: 45px;
+    width: 100%;
+    text-align: center;
+    font-size: 58px;
+    letter-spacing: 6px;
+    font-weight: 600;
+    color: #e6c97a;
+    opacity: 0;
+    text-shadow: 0 0 25px rgba(230,201,122,0.7);
+}
+
+#signature {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    font-size: 14px;
+    color: rgb(255, 255, 255);
+    font-style: italic;
+}
+</style>
+</head>
+
+<body>
+<div id="text">HAPPY NEW YEAR</div>
+<div id="signature">by: ENG ZYAD Maged </div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.2/dist/gsap.min.js"></script>
+
+<script>
+/* ================= SCENE ================= */
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x020402, 18, 80);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 7.5, 18);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+/* ================= LIGHT ================= */
+scene.add(new THREE.AmbientLight(0x2f4f3a, 1.8));
+const rimLight = new THREE.DirectionalLight(0xffffff, 1.6);
+rimLight.position.set(6, 12, 8);
+scene.add(rimLight);
+
+/* ================= TREE ================= */
+const MAX = 600;
+const SPEED = 4;
+const positions = new Float32Array(MAX * 6);
+const colors = new Float32Array(MAX * 6);
+const geometry = new THREE.BufferGeometry();
+geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+geometry.setDrawRange(0, 0);
+const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 });
+const tree = new THREE.LineSegments(geometry, material);
+scene.add(tree);
+
+/* ================= ARROW ================= */
+const arrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.22, 0.65, 18),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x88ffcc, emissiveIntensity: 1.2 })
+);
+scene.add(arrow);
+
+/* ================= SNOW ================= */
+const snowCount = 1000;
+const snowGeo = new THREE.BufferGeometry();
+const snowPos = new Float32Array(snowCount * 3);
+for (let i = 0; i < snowCount; i++) {
+    snowPos[i * 3]     = (Math.random() - 0.5) * 50;
+    snowPos[i * 3 + 1] = Math.random() * 30;
+    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 50;
+}
+snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+const snow = new THREE.Points(
+    snowGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.8 })
+);
+scene.add(snow);
+
+/* ================= DRAW LOGIC ================= */
+let i = 0;
+let angle = 0;
+const height = 12;
+const turns = 9.5;
+
+function draw() {
+    requestAnimationFrame(draw);
+
+    for (let s = 0; s < SPEED && i < MAX; s++) {
+        const t = i / MAX;
+        const radius = (1 - t) * 4.6;
+        const y = t * height;
+        const spread = radius * 0.35;
+
+        const x1 = Math.cos(angle) * radius;
+        const z1 = Math.sin(angle) * radius;
+        const x2 = Math.cos(angle) * (radius - spread);
+        const z2 = Math.sin(angle) * (radius - spread);
+
+        const idx = i * 6;
+        positions[idx]     = x1;
+        positions[idx + 1] = y;
+        positions[idx + 2] = z1;
+        positions[idx + 3] = x2;
+        positions[idx + 4] = y;
+        positions[idx + 5] = z2;
+
+        const green = new THREE.Color().lerpColors(
+            new THREE.Color(0x0f8f46),
+            new THREE.Color(0x1aff7a),
+            1 - t
+        );
+        colors.set([green.r, green.g, green.b, green.r, green.g, green.b], idx);
+
+        angle += (Math.PI * 2 * turns) / MAX;
+        i++;
+    }
+
+    geometry.setDrawRange(0, i * 2);
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.color.needsUpdate = true;
+
+    if (i < MAX) {
+        arrow.position.set(
+            Math.cos(angle) * (1 - i / MAX) * 4.6,
+            (i / MAX) * height,
+            Math.sin(angle) * (1 - i / MAX) * 4.6
+        );
+        arrow.rotation.y = -angle;
+    } else {
+        finish();
+    }
+
+    // Snow
+    const arr = snow.geometry.attributes.position.array;
+    for (let s = 0; s < snowCount; s++) {
+        arr[s * 3 + 1] -= 0.06;
+        if (arr[s * 3 + 1] < 0) arr[s * 3 + 1] = 30;
+    }
+    snow.geometry.attributes.position.needsUpdate = true;
+
+    tree.rotation.y += 0.0012;
+    renderer.render(scene, camera);
+}
+
+/* ================= REALISTIC FIREWORKS ================= */
+function firework(x, color) {
+    const count = 1200;
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+
+    for (let i = 0; i < count; i++) {
+        positions[i*3] = x;
+        positions[i*3+1] = 9;
+        positions[i*3+2] = 0;
+
+        const speed = 0.8 + Math.random()*0.8;
+        const angleH = Math.random() * 2*Math.PI;
+        const angleV = Math.random() * Math.PI/2;
+
+        velocities.push({
+            x: Math.cos(angleH)*Math.sin(angleV)*speed,
+            y: Math.cos(angleV)*speed,
+            z: Math.sin(angleH)*Math.sin(angleV)*speed
+        });
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions,3));
+    const material = new THREE.PointsMaterial({ color, size:0.18, transparent:true, opacity:0.9 });
+    const pts = new THREE.Points(geo, material);
+    scene.add(pts);
+
+    gsap.to({}, {
+        duration: 2.5,
+        onUpdate: () => {
+            for (let i =0; i<count;i++){
+                positions[i*3] += velocities[i].x * 0.12;
+                positions[i*3+1] += velocities[i].y * 0.12;
+                positions[i*3+2] += velocities[i].z * 0.12;
+                velocities[i].y -= 0.006; // gravity
+            }
+            geo.attributes.position.needsUpdate = true;
+        },
+        onComplete: () => scene.remove(pts)
+    });
+}
+
+/* ================= FINISH ================= */
+let done = false;
+function finish() {
+    if (done) return;
+    done = true;
+
+    const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.5),
+        new THREE.MeshStandardMaterial({ color: 0xffd36b, emissive: 0xffd36b, emissiveIntensity: 2.8 })
+    );
+    star.position.set(0, height + 1, 0);
+    scene.add(star);
+
+    gsap.to(star.rotation, { y: Math.PI * 2, duration: 6, repeat: -1, ease: "linear" });
+
+    gsap.to("#text", {
+        opacity: 1,
+        y: -20,
+        duration: 2.2,
+        ease: "power4.out",
+        onComplete: () => {
+            firework(-8, 0xff3333); // أحمر
+            firework(8, 0xffdd33);  // أصفر
+        }
+    });
+}
+
+draw();
+
+/* ================= RESIZE ================= */
+addEventListener("resize", () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
